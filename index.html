@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Jarvis</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      background: black;
+      color: #00f2ff;
+      font-family: Arial;
+      text-align: center;
+      padding: 30px;
+    }
+
+    #orb {
+      width: 150px;
+      height: 150px;
+      margin: 20px auto;
+      border-radius: 50%;
+      background: radial-gradient(circle, #00f2ff, #001f3f);
+      box-shadow: 0 0 40px #00f2ff;
+      transition: 0.3s;
+    }
+
+    #orb.listening {
+      box-shadow: 0 0 80px #00f2ff;
+      transform: scale(1.1);
+    }
+
+    #chat {
+      max-width: 700px;
+      margin: auto;
+      background: #111;
+      padding: 20px;
+      border-radius: 10px;
+      height: 300px;
+      overflow-y: auto;
+      text-align: left;
+      margin-top: 20px;
+    }
+
+    select {
+      padding: 10px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>JARVIS</h1>
+
+<div id="orb"></div>
+
+<select id="voice">
+  <option value="male">Male Voice</option>
+  <option value="female">Female Voice</option>
+</select>
+
+<div id="chat"></div>
+
+<script>
+const wakeWord = "hey jarvis";
+const orb = document.getElementById("orb");
+const chat = document.getElementById("chat");
+
+let recognition;
+let processing = false;
+
+function append(sender, text) {
+  chat.innerHTML += `<p><strong>${sender}:</strong> ${text}</p>`;
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function startListening() {
+  recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+  recognition.continuous = true;
+  recognition.lang = "en-US";
+
+  recognition.onresult = async function(event) {
+    const transcript = event.results[event.results.length - 1][0].transcript.toLowerCase();
+
+    if (!processing && transcript.includes(wakeWord)) {
+      processing = true;
+      orb.classList.add("listening");
+
+      const cleaned = transcript.replace(wakeWord, "").trim();
+      append("You", cleaned);
+
+      const voice = document.getElementById("voice").value;
+
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: cleaned, voice })
+      });
+
+      const data = await response.json();
+      append("Jarvis", data.text);
+
+      const audio = new Audio("data:audio/mp3;base64," + data.audio);
+      audio.play();
+
+      audio.onended = () => {
+        orb.classList.remove("listening");
+        processing = false;
+      };
+    }
+  };
+
+  recognition.start();
+}
+
+startListening();
+</script>
+
+</body>
+</html>
